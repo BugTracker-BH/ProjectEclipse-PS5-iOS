@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>UNITY_PS5</DefineConstants>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="HostUnityStubs.cs" />
+    <Compile Include="EclipsePs5Tests.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Runtime\EditorPlayModeContext.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Runtime\PreferenceFileStore.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Runtime\PlatformPreferences.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Runtime\QrCodeEncoder.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Input\FightKeyBindings.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Platform\Ps5FeedbackPolicy.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Platform\Ps5FeedbackSettings.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\UI\ModZipPicker.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Multiplayer\Online\Accounts\PlayerTicket.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Multiplayer\Online\Accounts\QrCodeMatrix.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Multiplayer\Online\Accounts\EclipseLanPairingServer.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Assembly-CSharp\SFButton.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Assembly-CSharp\Nekki\SF2\GUI\ResolutionButton.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Plugins\Assembly-CSharp-firstpass\EventDispatcher.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Plugins\Assembly-CSharp-firstpass\IEventDispatcher.cs" />
+  </ItemGroup>
+</Project>

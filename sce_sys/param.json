@@ -1,0 +1,28 @@
+{
+  "ageLevel": {
+    "US": 0,
+    "default": 0
+  },
+  "applicationCategoryType": 0,
+  "applicationDrmType": "free",
+  "attribute": 0,
+  "attribute2": 0,
+  "attribute3": 4,
+  "contentId": "IV0000-PPSA88018_00-ECLIPSE000000000",
+  "contentVersion": "01.001.003",
+  "downloadDataSize": 0,
+  "localizedParameters": {
+    "defaultLanguage": "en-US",
+    "en-US": {
+      "titleName": "Project Eclipse"
+    }
+  },
+  "masterVersion": "01.00",
+  "titleId": "PPSA88018",
+  "conceptId": "100088018",
+  "contentBadgeType": 1,
+  "userDefinedParam1": 0,
+  "userDefinedParam2": 0,
+  "userDefinedParam3": 0,
+  "userDefinedParam4": 0
+}

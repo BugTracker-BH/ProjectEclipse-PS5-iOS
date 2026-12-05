@@ -1,0 +1,13 @@
+PS5Pipeline/PS5NativeProject/
+PS5Pipeline/DefinitiveEdition128/
+PS5Pipeline/BuildChecks/
+PS5Pipeline/State/
+PS5Pipeline/Builds/
+PS5Pipeline/Output/
+PS5Pipeline/Evidence/
+**/bin/
+**/obj/
+**/__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
