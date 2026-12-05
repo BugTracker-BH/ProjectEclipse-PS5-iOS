@@ -1,6 +1,6 @@
 # Project Eclipse - PS5 & iOS Ports
 
-Unofficial PS5 (firmware 13.60, Title ID `PPSA88018`) and iOS (`arm64`, iOS 16.0+) ports of Project Eclipse (release 1.1.3).
+Official PS5 (firmware 13.60, Title ID `PPSA88018`) and iOS (`arm64`, iOS 16.0+) ports of Project Eclipse (release 1.1.3).
 
 Both ports match PC 1.1.3 for online cross-play and bundle Definitive Edition 128 (`0.85.1`) and Chiaroscuro 2.
 
@@ -26,4 +26,4 @@ Save data, settings, mods, and Discord QR login stay in `/data/ProjectEclipse/Us
 - PS5 uses native DualSense navigation across menus, multiplayer, training, and story mode (`R3` toggles cursor fallback in campaign).
 - Both ports check for updates in-game (PS5 also supports updates through ProsperoStore).
 - This repo only holds the PS5 and iOS build/packaging pipelines (`PS5Pipeline/`, `iOSPipeline/`) and PS5 title metadata (`sce_sys/`). Game source code is kept private.
-- Unofficial fan port of Project Eclipse. Not affiliated with Nekki.
+- Official PS5 and iOS ports of Project Eclipse. Not affiliated with Nekki.
