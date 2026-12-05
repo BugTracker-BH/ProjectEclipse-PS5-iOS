@@ -1,31 +1,29 @@
-# Project Eclipse - PS5 Build
+# Project Eclipse - PS5 & iOS Ports
 
-PS5 homebrew port of Project Eclipse (release 1.1.3, Title ID `PPSA88018`) for jailbroken PS5 consoles on firmware 13.60.
+Unofficial PS5 (firmware 13.60, Title ID `PPSA88018`) and iOS (`arm64`, iOS 16.0+) ports of Project Eclipse (release 1.1.3).
 
-Cross-play works with PC 1.1.3 players. Definitive Edition 128 (`0.85.1`) and Chiaroscuro 2 are bundled.
+Both ports match PC 1.1.3 for online cross-play and bundle Definitive Edition 128 (`0.85.1`) and Chiaroscuro 2.
 
-## Download and Install
+## Downloads
 
-Both builds are available on the [Releases](https://github.com/BugTracker-BH/ProjectEclipse---PS5-build/releases) page.
+Grab the builds from the [Releases](https://github.com/BugTracker-BH/ProjectEclipse-PS5-iOS/releases) page. PS5 and iOS are published as separate releases.
 
-### Option 1: Loose FSELF (`PPSA88018.zip` / ProsperoStore)
+### PS5 (Firmware 13.60)
 
-1. Download `PPSA88018.zip` from the latest release (or install it directly from ProsperoStore).
-2. Extract it so you have the `PPSA88018` folder and copy it to `/data/homebrew/PPSA88018` on your PS5 (or `/homebrew/PPSA88018` on USB).
-3. Launch it with Itemzflow, ShadowMountPlus, or etaHEN.
-4. On the first launch, the game downloads the art bundles automatically into `/data/ProjectEclipse/UserData/ArtBundles`. After that, it boots offline normally.
+- **Loose FSELF / ProsperoStore (`PPSA88018.zip`)**: Install directly through ProsperoStore, or extract the `PPSA88018` folder to `/data/homebrew/PPSA88018` (or `/homebrew/PPSA88018` on USB) and launch with Itemzflow, ShadowMountPlus, or etaHEN. On the first launch, the game automatically downloads the art bundles into `/data/ProjectEclipse/UserData/ArtBundles` and runs offline after that.
+- **Full Offline Fake PKG (`ProjectEclipse-1.1.3-PS5-13.60-FPKG.7z.001` + `.002`)**: Put both parts in the same folder, extract `.001` with 7-Zip to get the `.pkg`, copy it to USB root or `etaHEN/pkgs/`, and install via Debug Settings or etaHEN / kstuff-ng. Includes all art bundles offline.
 
-### Option 2: Full Offline Fake PKG (`.pkg`)
+Save data, settings, mods, and Discord QR login stay in `/data/ProjectEclipse/UserData`, so updating over an older version keeps your data.
 
-1. Download both `ProjectEclipse-1.1.3-PS5-13.60-FPKG.7z.001` and `.002` into the same folder, then extract `.001` with 7-Zip to get `IV0000-PPSA88018_00-ECLIPSE000000000-A01000000-V0100.pkg`.
-2. Copy the `.pkg` to the root of a USB drive (or `etaHEN/pkgs/`).
-3. Install it through Debug Settings > Package Installer or etaHEN / kstuff-ng. This build includes all art bundles offline.
+### iOS (iOS 16.0+, `arm64`)
 
-Save data, settings, mods, and Discord QR login stay in `/data/ProjectEclipse/UserData`, so updating over an older version keeps everything.
+- Download `ProjectEclipse-1.1.3-iOS.ipa` from the **iOS release** (`ios-latest`).
+- Sideload it with TrollStore, SideStore, AltStore, Sideloadly, or ESign (the IPA is unsigned).
+- On the first launch, the game automatically downloads the art bundles into the app's Documents folder and runs offline after that.
 
 ## Notes
 
-- Native DualSense controller navigation works across menus, multiplayer, training, and story mode (press `R3` in campaign if you ever need the cursor fallback).
-- The game checks for newer PS5 releases in-game and supports updates through ProsperoStore.
-- This repository holds the PS5 build/packaging pipeline (`PS5Pipeline/`) and title metadata (`sce_sys/`). Game source code is kept private.
+- PS5 uses native DualSense navigation across menus, multiplayer, training, and story mode (`R3` toggles cursor fallback in campaign).
+- Both ports check for updates in-game (PS5 also supports updates through ProsperoStore).
+- This repo only holds the PS5 and iOS build/packaging pipelines (`PS5Pipeline/`, `iOSPipeline/`) and PS5 title metadata (`sce_sys/`). Game source code is kept private.
 - Unofficial fan port of Project Eclipse. Not affiliated with Nekki.

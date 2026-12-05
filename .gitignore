@@ -5,6 +5,9 @@ PS5Pipeline/State/
 PS5Pipeline/Builds/
 PS5Pipeline/Output/
 PS5Pipeline/Evidence/
+iOSPipeline/Builds/
+iOSPipeline/Evidence/
+iOSPipeline/Temp/
 **/bin/
 **/obj/
 **/__pycache__/
