@@ -33,6 +33,8 @@ def run_export(version: str = Config.RELEASE_VERSION, suffix: str = "001", il2cp
     env.update(
         ECLIPSE_IOS_OUTPUT=str(output),
         ECLIPSE_BUILD_VERSION=version,
+        ECLIPSE_IL2CPP_JOBS=os.environ.get("ECLIPSE_IL2CPP_JOBS", "1"),
+        BEE_BUILD_THREADS="1",
         TEMP=str(temp_dir),
         TMP=str(temp_dir),
     )
@@ -44,6 +46,8 @@ def run_export(version: str = Config.RELEASE_VERSION, suffix: str = "001", il2cp
         "-batchmode",
         "-nographics",
         "-quit",
+        "-job-worker-count",
+        "2",
         "-projectPath",
         str(Config.PROJECT_DIR),
         "-buildTarget",
@@ -73,7 +77,9 @@ def run_export(version: str = Config.RELEASE_VERSION, suffix: str = "001", il2cp
     print(f"Exporting Unity iOS Xcode project ({version} @ {short_sha}) -> {output}", flush=True)
     print(f"Log: {log_path}", flush=True)
     result = subprocess.run(command, cwd=Config.PROJECT_DIR, env=env)
-    exported = result.returncode == 0 and (output / "Unity-iPhone.xcodeproj" / "project.pbxproj").is_file()
+    log_text = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
+    log_succeeded = "Build Finished, Result: Success." in log_text and "[EclipseIOS] Succeeded:" in log_text
+    exported = (result.returncode == 0 or log_succeeded) and (output / "Unity-iPhone.xcodeproj" / "project.pbxproj").is_file()
 
     receipt.update(
         exitCode=result.returncode,

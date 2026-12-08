@@ -85,7 +85,7 @@ def build_fpkg(
     output_dir: Path,
     ps5_settings_dir: Path = DEFAULT_PS5_SETTINGS,
     pub_cmd: Path = DEFAULT_PUB_CMD,
-    release_version: str = "1.1.3",
+    release_version: str = "1.2.2",
     apply_io_compat: bool = True,
     stage_usb_root: Path | None = None,
     allow_smoke_minimal: bool = False,
@@ -250,7 +250,7 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, default=PIPELINE_ROOT / "Output/FPKG-1360")
     parser.add_argument("--ps5-settings", type=Path, default=DEFAULT_PS5_SETTINGS)
     parser.add_argument("--pub-cmd", type=Path, default=DEFAULT_PUB_CMD)
-    parser.add_argument("--release-version", default="1.1.3")
+    parser.add_argument("--release-version", default="1.2.2")
     parser.add_argument("--no-io-compat", action="store_true", help="Skip 14-byte APR->pread patch on eboot.bin")
     parser.add_argument("--stage-usb", type=Path, help="Stage verified .pkg to <USB>:\\ and <USB>:\\etaHEN\\pkgs\\")
     parser.add_argument("--allow-smoke-minimal", action="store_true", help="Allow minimal smoke-test layout without global-metadata.dat")

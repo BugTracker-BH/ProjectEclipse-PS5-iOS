@@ -115,7 +115,7 @@ def prepare_homebrew_folder(
     player_dir: Path,
     output_title_dir: Path,
     ps5_settings_dir: Path = DEFAULT_PS5_SETTINGS,
-    release_version: str = "1.1.3",
+    release_version: str = "1.2.2",
     ordinary_files: bool = True,
     stage_usb_root: Path | None = None,
     allow_smoke_minimal: bool = False,
@@ -306,7 +306,7 @@ def deploy_to_console_via_ps5upload(
         settings_path = Path.home() / ".ps5upload/settings.json"
         if settings_path.is_file():
             st = json.loads(settings_path.read_text(encoding="utf-8"))
-            host = st.get("ps5_host") or os.environ.get("ECLIPSE_PS5_HOST", "")
+            host = st.get("ps5_host", "192.168.137.127")
             port = st.get("ps5_port", 9113)
             ps5_addr = f"{host}:{port}"
         else:
@@ -354,7 +354,7 @@ def main() -> None:
     parser.add_argument("--player", type=Path, required=True, help="Path to Unity PS5 Player/Build folder")
     parser.add_argument("--output", type=Path, default=PIPELINE_ROOT / "Output/Homebrew-1360/PPSA88018")
     parser.add_argument("--ps5-settings", type=Path, default=DEFAULT_PS5_SETTINGS)
-    parser.add_argument("--release-version", default="1.1.3")
+    parser.add_argument("--release-version", default="1.2.2")
     parser.add_argument("--no-ordinary-files", action="store_true", help="Skip 14-byte APR->pread patch on eboot.bin")
     parser.add_argument("--stage-usb", type=Path, help="Also copy prepared folder to <USB>:\\homebrew\\PPSA88018")
     parser.add_argument("--deploy-console", action="store_true", help="Reconcile /data/homebrew/PPSA88018 over PS5Upload")

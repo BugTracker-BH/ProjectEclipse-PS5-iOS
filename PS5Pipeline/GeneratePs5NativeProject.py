@@ -32,11 +32,14 @@ DEFAULT_SOURCE = WORKSPACE_ROOT / "ProjectEclipse"
 DEFAULT_DEST = PIPELINE_ROOT / "PS5NativeProject"
 DEFAULT_TOOLCHAINS = WORKSPACE_ROOT.parent / "EclipseToolchains"
 DEFAULT_PS5_INPUT_TGZ = DEFAULT_TOOLCHAINS / "PS5_Unity_packages" / "com.unity.inputsystem.ps5-1.0.2.tgz"
-PRIOR_MOONSHARP_DIR = Path(os.environ["ECLIPSE_MOONSHARP_DIR"]) if os.environ.get("ECLIPSE_MOONSHARP_DIR") else Path("__unset_moonsharp__")
+PRIOR_MOONSHARP_DIR = Path(
+    r"C:\Users\Kinan\Documents\Codex\2026-10-18\task\Eclipse-PS5-Unity6-20261020\NativeProject\Packages\org.moonsharp.moonsharp"
+)
 TEMPLATES_DIR = PIPELINE_ROOT / "Templates"
 
 # Editor scripts in ProjectEclipse that rely on Unity 6 BuildProfile / Android / iOS APIs not needed in PS5 Unity 2022
 UNITY6_ONLY_EDITOR_PATTERNS = (
+    "Assets/Editor/BurstPlayerPluginsFix.cs",
     "Assets/Editor/EclipsePlayerBuild.cs",
     "Assets/Editor/EclipseUnity6Workflows.cs",
     "Assets/Editor/AndroidArtStrip.cs",
@@ -144,6 +147,17 @@ def apply_unity2022_source_compat(project_dir: Path, changes: list[dict]) -> Non
             txt, mod = wrap_if_needed(txt, "UNITY_6000_0_OR_NEWER")
             modified = modified or mod
 
+        # Guard Unity.Burst in Unity 2022 PS5 project (jobs run natively in C++ via IL2CPP IJobParallelFor)
+        if "using Unity.Burst;" in txt and "#if UNITY_6000_0_OR_NEWER\nusing Unity.Burst;" not in txt:
+            txt = txt.replace("using Unity.Burst;", "#if UNITY_6000_0_OR_NEWER\nusing Unity.Burst;\n#endif")
+            txt = re.sub(
+                r"^(\s*)\[BurstCompile([^\]]*)\]",
+                r"#if UNITY_6000_0_OR_NEWER\n\1[BurstCompile\2]\n#endif",
+                txt,
+                flags=re.M,
+            )
+            modified = True
+
         # Single-arg Object.FindObjectsByType<T>() without FindObjectsSortMode was added in Unity 6;
         # Unity 2022.3 requires FindObjectsByType<T>(FindObjectsSortMode.None).
         new_txt = re.sub(
@@ -207,7 +221,7 @@ def generate(
     source: Path,
     destination: Path,
     ps5_input_tgz: Path,
-    release_version: str = "1.1.3",
+    release_version: str = "1.2.2",
     clean: bool = False,
     verify_art_hashes: bool = True,
 ) -> dict:
@@ -375,7 +389,7 @@ def generate(
     )
     compatibility_changes.append({"path": "ProjectSettings/ProjectVersion.txt", "reason": "Target Unity 2022.3.5f1 (9674261d40ee)"})
 
-    # Configure ProjectSettings.asset from proven 2022 template, stamped to release_version (1.1.3)
+    # Configure ProjectSettings.asset from proven 2022 template, stamped to release_version
     proj_settings_txt = (TEMPLATES_DIR / "ProjectSettings-2022.txt").read_text(encoding="utf-8-sig")
     proj_settings_txt = re.sub(
         r"^(\s*bundleVersion:\s*).*$",
@@ -385,6 +399,18 @@ def generate(
         flags=re.M,
     )
     (destination / "ProjectSettings/ProjectSettings.asset").write_text(proj_settings_txt, encoding="utf-8", newline="\n")
+
+    # Copy prebuilt x86_64-sie-ps5 static libraries (BasisU 2.50 + Luau 0.749) into PS5NativeProject/Assets/Plugins/PS5
+    native_libs_dir = PIPELINE_ROOT / "NativeLibs"
+    ps5_plugins_dir = destination / "Assets/Plugins/PS5"
+    if native_libs_dir.is_dir():
+        ps5_plugins_dir.mkdir(parents=True, exist_ok=True)
+        for lib_name in ("libeclipse_basisu.a", "libeclipse_luau.a"):
+            src_lib = native_libs_dir / lib_name
+            if src_lib.is_file():
+                dst_lib = ps5_plugins_dir / lib_name
+                if not dst_lib.is_file() or dst_lib.stat().st_size != src_lib.stat().st_size:
+                    shutil.copy2(src_lib, dst_lib)
     compatibility_changes.append({"path": "ProjectSettings/ProjectSettings.asset", "reason": f"Unity 2022 PS5 IL2CPP settings stamped with bundleVersion {release_version}"})
 
     # Detach disabled GI lighting metadata in canonical scenes
@@ -444,7 +470,7 @@ def main() -> None:
     parser.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     parser.add_argument("--destination", type=Path, default=DEFAULT_DEST)
     parser.add_argument("--ps5-input-tgz", type=Path, default=DEFAULT_PS5_INPUT_TGZ)
-    parser.add_argument("--release-version", default="1.1.3")
+    parser.add_argument("--release-version", default="1.2.2")
     parser.add_argument("--clean", action="store_true", help="Delete destination completely before generating")
     parser.add_argument("--skip-art-sha", action="store_true", help="Verify art sizes only for fast iterative re-sync")
     args = parser.parse_args()

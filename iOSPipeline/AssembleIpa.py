@@ -4,7 +4,24 @@ import hashlib
 import json
 import shutil
 import stat
+import struct
 import zipfile
+
+
+def _maybe_thin_single_arm64_fat(raw: bytes) -> bytes:
+    """Thin a 1-slice arm64 FAT Mach-O wrapper (e.g. Unity 6 UnityRuntime) to a plain arm64 Mach-O."""
+    if len(raw) < 28:
+        return raw
+    magic, nfat = struct.unpack(">II", raw[:8])
+    if magic != 0xCAFEBABE or nfat != 1:
+        return raw
+    cputype, _cpusub, offset, size, _align = struct.unpack(">IIIII", raw[8:28])
+    if cputype != 0x0100000C or offset + size > len(raw) or size < 32:
+        return raw
+    sliced = raw[offset : offset + size]
+    if struct.unpack("<I", sliced[:4])[0] != 0xFEEDFACF:
+        return raw
+    return sliced
 
 
 def assemble(native_archive, data_root, manifest_path, expected_hash, destination, overwrite=False):
@@ -57,6 +74,8 @@ def assemble(native_archive, data_root, manifest_path, expected_hash, destinatio
                 "Native archive missing expected separate-unity-data placeholder"
             )
 
+            stripped_signatures = 0
+            thinned_frameworks = []
             with zipfile.ZipFile(partial, "x", zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True) as output:
                 for entry in entries:
                     name = PurePosixPath(entry.filename)
@@ -67,6 +86,23 @@ def assemble(native_archive, data_root, manifest_path, expected_hash, destinatio
                         continue
                     if entry.is_dir():
                         continue
+                    rel_app = entry.filename[len(prefix):]
+                    # Strip stale pre-existing framework _CodeSignature/ artifacts (e.g. Unity 6 UnityRuntime)
+                    # so Sideloadly, iloader, SideStore, AltStore, and TrollStore all sign cleanly.
+                    if rel_app.startswith("Frameworks/") and "/_CodeSignature/" in rel_app:
+                        stripped_signatures += 1
+                        continue
+                    if rel_app.startswith("Frameworks/") and entry.file_size <= 8 * 1024 * 1024:
+                        raw_bytes = native.read(entry)
+                        thinned = _maybe_thin_single_arm64_fat(raw_bytes)
+                        if thinned is not raw_bytes:
+                            zi = zipfile.ZipInfo(entry.filename, date_time=entry.date_time)
+                            zi.compress_type = zipfile.ZIP_DEFLATED
+                            zi.external_attr = entry.external_attr
+                            zi.create_system = entry.create_system
+                            output.writestr(zi, thinned)
+                            thinned_frameworks.append(rel_app)
+                            continue
                     with native.open(entry) as source, output.open(entry, "w", force_zip64=True) as target:
                         shutil.copyfileobj(source, target, 1024 * 1024)
 
@@ -100,4 +136,6 @@ def assemble(native_archive, data_root, manifest_path, expected_hash, destinatio
         "dataFilesVerified": len(files),
         "dataBytes": sum(f["bytes"] for f in files),
         "unityDataManifestSha256": expected_hash,
+        "strippedFrameworkSignatures": stripped_signatures,
+        "thinnedFrameworks": thinned_frameworks,
     }

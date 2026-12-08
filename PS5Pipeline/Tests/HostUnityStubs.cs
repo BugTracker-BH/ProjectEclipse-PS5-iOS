@@ -175,8 +175,25 @@ namespace UnityEngine
         LeftShift = 304, RightShift = 303, LeftControl = 306, RightControl = 305, LeftAlt = 308, RightAlt = 307,
         UpArrow = 273, DownArrow = 274, RightArrow = 275, LeftArrow = 276,
         Comma = 44, Period = 46, Slash = 47, Backslash = 92, Semicolon = 59, Quote = 39,
-        LeftBracket = 91, RightBracket = 93, Minus = 45, Equals = 61, BackQuote = 96,
+        LeftBracket = 91, RightBracket = 93, Minus = 45, Equals = 61, BackQuote = 96, Menu = 319,
     }
+}
+
+namespace UnityEngine.InputSystem
+{
+    public enum Key { None = 0 }
+    public class KeyControl { public string displayName = ""; }
+    public class Keyboard
+    {
+        public static Keyboard current;
+        public KeyControl this[Key key] => new KeyControl();
+    }
+}
+
+public static class EclipseInput
+{
+    public static UnityEngine.InputSystem.Key MapKey(UnityEngine.KeyCode key) => UnityEngine.InputSystem.Key.None;
+    public static bool GetKeyDown(UnityEngine.KeyCode key) => false;
 }
 
 namespace UnityEngine.EventSystems

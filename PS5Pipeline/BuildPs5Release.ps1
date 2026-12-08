@@ -17,7 +17,7 @@ Turn-key 1-command Project Eclipse PS5 (release-1.1.3 / Firmware 13.60) Build, T
 #>
 [CmdletBinding()]
 param(
-    [string]$ReleaseVersion = "1.1.3",
+    [string]$ReleaseVersion = "1.2.2",
     [string]$Unity2022Editor = "",
     [string]$StageUsb = "",
     [switch]$DeployConsole,
@@ -33,11 +33,11 @@ $PipelineRoot = $PSScriptRoot
 $WorkspaceRoot = (Resolve-Path -LiteralPath (Join-Path $PipelineRoot "..")).Path
 $ScratchRoot = (Resolve-Path -LiteralPath (Join-Path $WorkspaceRoot "..")).Path
 $ToolchainsRoot = Join-Path $ScratchRoot "EclipseToolchains"
-$PythonExe = if ($env:ECLIPSE_PYTHON) { $env:ECLIPSE_PYTHON } elseif (Get-Command python -ErrorAction SilentlyContinue) { (Get-Command python).Source } else { "python" }
+$PythonExe = "C:\Users\Kinan\AppData\Local\Programs\Python\Python312\python.exe"
 $DotnetExe = "C:\Program Files\dotnet\dotnet.exe"
 
-if (-not (Get-Command $PythonExe -ErrorAction SilentlyContinue)) {
-    throw "Python 3 not found ($PythonExe). Install Python 3 or set ECLIPSE_PYTHON."
+if (-not (Test-Path -LiteralPath $PythonExe)) {
+    throw "Python 3.12 not found at $PythonExe"
 }
 if (-not (Test-Path -LiteralPath $DotnetExe)) {
     throw ".NET SDK not found at $DotnetExe"
@@ -139,8 +139,7 @@ $UnityLog = Join-Path $BuildOutputRoot "unity.log"
 $UpmLog = Join-Path $BuildOutputRoot "upm.log"
 $UnityArgs = @(
     "-batchmode",
-    "-force-d3d11",
-    "-force-driver-type-warp",
+    "-nographics",
     "-quit",
     "-job-worker-count", "2",
     "-accept-apiupdate",

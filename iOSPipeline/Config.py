@@ -14,21 +14,20 @@ TEMP_DIR = PIPELINE_DIR / "Temp"
 
 # Large monolithic artifacts (16 MiB chunks, compiled archives, final IPA) live on F:
 # avoiding exFAT 128 KiB cluster bloat on loose small files.
-F_ARTIFACTS_ROOT = Path("F:/Eclipse-iOS-1.1.3")
-FINAL_IPA_PATH = Path("F:/ProjectEclipse-1.1.3-iOS.ipa")
+F_ARTIFACTS_ROOT = Path("F:/Eclipse-iOS-1.2.2")
+FINAL_IPA_PATH = Path("F:/ProjectEclipse-1.2.2-iOS.ipa")
 LOCAL_WIN_ZIP_SOURCE = Path("F:/Eclipse-1.0.0-windows-x64.zip")
 
-CI_REPO = os.environ.get("ECLIPSE_IOS_CI_REPO", "")
+CI_REPO = "BugTracker-BH/project-eclipse-ios-build"
 CI_WORKFLOW = "ios-native.yml"
-RELEASE_VERSION = "1.1.3"
+RELEASE_VERSION = "1.2.2"
 BUNDLE_IDENTIFIER = "com.projecteclipse.game"
 MINIMUM_IOS = "16.0"
 AUTH_URL_SCHEME = "eclipse"
 
-TOOLCHAINS_ROOT = WORKSPACE_ROOT.parent / "EclipseToolchains"
 EDITOR_CANDIDATES = [
-    TOOLCHAINS_ROOT / "Unity6/Editor/Unity.exe",
-    TOOLCHAINS_ROOT / "Unity6/6000.6.6f1/Editor/Unity.exe",
+    Path(r"C:\Users\Kinan\.gemini\antigravity\scratch\EclipseToolchains\Unity6\Editor\Unity.exe"),
+    Path(r"C:\Users\Kinan\.gemini\antigravity\scratch\EclipseToolchains\Unity6\6000.6.6f1\Editor\Unity.exe"),
     Path(r"C:\Program Files\Unity\Hub\Editor\6000.6.6f1\Editor\Unity.exe"),
     Path(r"C:\Program Files\Unity\Hub\Editor\6000.6.0f1\Editor\Unity.exe"),
 ]

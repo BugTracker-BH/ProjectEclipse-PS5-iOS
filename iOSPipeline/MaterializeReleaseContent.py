@@ -5,6 +5,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import urllib.request
 import zipfile
 
 import Config
@@ -68,6 +69,28 @@ def materialize(dry_run: bool = False, checkout_de128: bool = False) -> dict:
                         restored = True
                         break
                     temp.unlink()
+        if not restored and not dry_run:
+            # Download verified bundle from official Eclipse content host (R2 / VPS fallback)
+            for host in ("https://dl.projecteclipse.fyi", "https://downloads.projecteclipse.fyi"):
+                url = f"{host}/android-art/{expected_hash.lower()}/{filename}"
+                temp = target.with_name(target.name + ".ios-dl")
+                try:
+                    req = urllib.request.Request(url, headers={"User-Agent": "Eclipse-Updater/3"})
+                    digest = hashlib.sha256()
+                    with urllib.request.urlopen(req, timeout=120) as resp, temp.open("wb") as dst:
+                        while chunk := resp.read(4 * 1024 * 1024):
+                            digest.update(chunk)
+                            dst.write(chunk)
+                    if temp.stat().st_size == expected_size and digest.hexdigest() == expected_hash:
+                        temp.replace(target)
+                        summary["restoredFromZip"].append({"file": filename, "source": url, "bytes": expected_size})
+                        restored = True
+                        break
+                except Exception:
+                    pass
+                finally:
+                    if temp.exists():
+                        temp.unlink()
         if not restored:
             summary["missing"].append(filename)
 
