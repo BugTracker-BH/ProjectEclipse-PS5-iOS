@@ -3,12 +3,14 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>UNITY_PS5</DefineConstants>
+    <DefineConstants>UNITY_PS5;ECLIPSE_HOST_TESTS</DefineConstants>
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="HostUnityStubs.cs" />
     <Compile Include="EclipsePs5Tests.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Updates\Core\ReleaseVersion.cs" />
+    <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Updates\Core\Ps5SelfUpdater.cs" />
     <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Runtime\EditorPlayModeContext.cs" />
     <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Runtime\PreferenceFileStore.cs" />
     <Compile Include="..\..\ProjectEclipse\Assets\Scripts\Eclipse\Runtime\PlatformPreferences.cs" />

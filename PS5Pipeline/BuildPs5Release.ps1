@@ -17,7 +17,7 @@ Turn-key 1-command Project Eclipse PS5 (release-1.1.3 / Firmware 13.60) Build, T
 #>
 [CmdletBinding()]
 param(
-    [string]$ReleaseVersion = "1.2.2",
+    [string]$ReleaseVersion = "1.2.3",
     [string]$Unity2022Editor = "",
     [string]$StageUsb = "",
     [switch]$DeployConsole,

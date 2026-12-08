@@ -374,6 +374,118 @@ internal static class EclipsePs5Tests
             "ShopScene supports L1/R1 section cycling and Triangle grid/action toggle for Campaign equipment UI");
     }
 
+    private static void WriteTestZip(string zipPath, Dictionary<string, string> entries)
+    {
+        using var fs = File.Create(zipPath);
+        using var archive = new System.IO.Compression.ZipArchive(fs, System.IO.Compression.ZipArchiveMode.Create);
+        foreach (var kv in entries)
+        {
+            var entry = archive.CreateEntry(kv.Key);
+            using var writer = new StreamWriter(entry.Open(), System.Text.Encoding.UTF8);
+            writer.Write(kv.Value);
+        }
+    }
+
+    private static void SeedFakeLooseInstall(string installDir, string version, string ebootBody, string artBody)
+    {
+        Directory.CreateDirectory(Path.Combine(installDir, "sce_sys"));
+        Directory.CreateDirectory(Path.Combine(installDir, "Media", "Modules"));
+        Directory.CreateDirectory(Path.Combine(installDir, "Media", "Metadata"));
+        Directory.CreateDirectory(Path.Combine(installDir, "Media", "StreamingAssets", "SF2Content", "ArtBundles"));
+        File.WriteAllText(Path.Combine(installDir, "eboot.bin"), ebootBody);
+        File.WriteAllText(Path.Combine(installDir, "sce_sys", "param.json"), "{\"contentVersion\":\"01.002.002\"}");
+        File.WriteAllText(Path.Combine(installDir, "Media", "eclipse-version.txt"), version + "\n");
+        File.WriteAllText(Path.Combine(installDir, "Media", "Modules", "Il2CppUserAssemblies.prx"), "PRX_OLD");
+        File.WriteAllText(Path.Combine(installDir, "Media", "Metadata", "global-metadata.dat"), "META_OLD_122");
+        if (artBody != null)
+            File.WriteAllText(Path.Combine(installDir, "Media", "StreamingAssets", "SF2Content", "ArtBundles", "DE128.tar"), artBody);
+    }
+
+    private static void TestPs5LooseHomebrewSelfUpdaterAndPopup(string tempRoot)
+    {
+        // 1. SemVer extraction across GitHub tag_name, title, and IPA names.
+        Check(Eclipse.Updates.Ps5SelfUpdater.ExtractSemVer("v1.2.3-ps5") == "1.2.3",
+            "ExtractSemVer matches GitHub tag v1.2.3-ps5");
+        Check(Eclipse.Updates.Ps5SelfUpdater.ExtractSemVer("Project Eclipse 1.2.3 - PS5 (FW 13.60)") == "1.2.3",
+            "ExtractSemVer matches PS5 release title");
+        Check(Eclipse.Updates.Ps5SelfUpdater.ExtractSemVer("ProjectEclipse-1.2.3-iOS.ipa") == "1.2.3",
+            "ExtractSemVer matches iOS IPA asset name");
+        Check(Eclipse.Updates.Ps5SelfUpdater.ExtractSemVer("ios-latest") == null,
+            "ExtractSemVer ignores non-version tag ios-latest");
+
+        // 2. Archive path normalization & traversal protection.
+        Check(Eclipse.Updates.Ps5SelfUpdater.NormalizeArchiveRelativePath("PPSA88018/eboot.bin") == "eboot.bin",
+            "NormalizeArchiveRelativePath strips PPSA88018/ prefix");
+        Check(Eclipse.Updates.Ps5SelfUpdater.NormalizeArchiveRelativePath("PPSA88018/Media/eclipse-version.txt") == "Media/eclipse-version.txt",
+            "NormalizeArchiveRelativePath preserves nested relative paths");
+        Check(Eclipse.Updates.Ps5SelfUpdater.NormalizeArchiveRelativePath("PPSA88018/../../etc/passwd") == null,
+            "NormalizeArchiveRelativePath rejects path traversal");
+        Check(Eclipse.Updates.Ps5SelfUpdater.NormalizeArchiveRelativePath("/data/homebrew/PPSA88018/eboot.bin") == null,
+            "NormalizeArchiveRelativePath rejects absolute paths");
+
+        // 3. Install dir discovery prefers candidate matching installed version & app0 metadata size.
+        string updRoot = Path.Combine(tempRoot, "ps5_self_update");
+        string dirOld = Path.Combine(updRoot, "usb", "PPSA88018");
+        string dirActive = Path.Combine(updRoot, "internal", "PPSA88018");
+        SeedFakeLooseInstall(dirOld, "1.1.3", "EBOOT_113", "ART_OLD");
+        SeedFakeLooseInstall(dirActive, "1.2.2", "EBOOT_122", "ART_KEEP_ME_122");
+        string app0Meta = Path.Combine(updRoot, "app0_meta.dat");
+        File.WriteAllText(app0Meta, "META_OLD_122");
+
+        string found = Eclipse.Updates.Ps5SelfUpdater.FindWritableInstallDir("1.2.2", new[] { dirOld, dirActive }, app0Meta);
+        Check(found == dirActive, "FindWritableInstallDir picks active matching loose homebrew directory");
+
+        // 4. Atomic lock failure on eboot.bin aborts cleanly BEFORE touching any other live file.
+        string zip123 = Path.Combine(updRoot, "PPSA88018-1.2.3.zip");
+        WriteTestZip(zip123, new Dictionary<string, string>
+        {
+            ["PPSA88018/eboot.bin"] = "EBOOT_123_NEW",
+            ["PPSA88018/sce_sys/param.json"] = "{\"contentVersion\":\"01.002.003\"}",
+            ["PPSA88018/Media/eclipse-version.txt"] = "1.2.3\n",
+            ["PPSA88018/Media/Modules/Il2CppUserAssemblies.prx"] = "PRX_123_NEW",
+            ["PPSA88018/Media/Metadata/global-metadata.dat"] = "META_123_NEW",
+            ["PPSA88018/Media/StreamingAssets/BundledMods/index.txt"] = "chiaroscuro2.zip 51d1a907\n",
+        });
+
+        var failRes = Eclipse.Updates.Ps5SelfUpdater.InstallFromZip(
+            zip123, dirActive, "1.2.3",
+            atomicRename: (src, dst) => Path.GetFileName(dst) == "eboot.bin" ? unchecked((int)0x8002001A) : 0);
+        Check(!failRes.Applied && failRes.Error != null && failRes.Error.Contains("eboot.bin", StringComparison.Ordinal),
+            "InstallFromZip reports failure cleanly when eboot.bin rename returns error");
+        Check(File.ReadAllText(Path.Combine(dirActive, "Media", "eclipse-version.txt")).Trim() == "1.2.2",
+            "InstallFromZip leaves live files untouched when eboot.bin swap fails");
+        Check(!Directory.Exists(Path.Combine(Path.GetDirectoryName(dirActive)!, Eclipse.Updates.Ps5SelfUpdater.StageFolderName)),
+            "InstallFromZip cleans up staging folder after failed swap");
+
+        // 5. Full 1-click self-update happy path: swaps all files, preserves offline ArtBundles, cleans staging.
+        float lastProg = 0f;
+        var okRes = Eclipse.Updates.Ps5SelfUpdater.InstallFromZip(zip123, dirActive, "1.2.3", (p, _) => lastProg = p);
+        Check(okRes.Applied && okRes.FilesReplaced == 6 && lastProg >= 0.99f,
+            "InstallFromZip applies full 1.2.3 loose homebrew update cleanly");
+        Check(File.ReadAllText(Path.Combine(dirActive, "eboot.bin")) == "EBOOT_123_NEW",
+            "InstallFromZip replaced eboot.bin");
+        Check(File.ReadAllText(Path.Combine(dirActive, "Media", "eclipse-version.txt")).Trim() == "1.2.3",
+            "InstallFromZip updated Media/eclipse-version.txt to 1.2.3");
+        Check(File.ReadAllText(Path.Combine(dirActive, "sce_sys", "param.json")).Contains("01.002.003", StringComparison.Ordinal),
+            "InstallFromZip updated sce_sys/param.json to 01.002.003");
+        Check(File.ReadAllText(Path.Combine(dirActive, "Media", "StreamingAssets", "SF2Content", "ArtBundles", "DE128.tar")) == "ART_KEEP_ME_122",
+            "InstallFromZip preserves existing offline ArtBundles/*.tar untouched");
+        Check(!Directory.Exists(Path.Combine(Path.GetDirectoryName(dirActive)!, Eclipse.Updates.Ps5SelfUpdater.StageFolderName)),
+            "InstallFromZip removes staging folder after successful update");
+
+        // 6. Verify TitleScreen.cs pops open DrawUpdate() automatically on PS5 startup & TitleScreenRelease.cs handles PS5 Installing + Restart.
+        string scriptsRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ProjectEclipse", "Assets", "Scripts"));
+        string titleSrc = File.ReadAllText(Path.Combine(scriptsRoot, "Eclipse", "UI", "TitleScreen.cs"));
+        Check(titleSrc.Contains("UpdateService.IsPs5 || UpdateService.IsIos) && release == UpdateService.Result.Optional && !UpdateService.OptionalDismissed", StringComparison.Ordinal) &&
+              titleSrc.Contains("DrawPs5Installing()", StringComparison.Ordinal),
+            "TitleScreen automatically pops up the update prompt on PS5/iOS startup and routes PS5 Installing phase");
+
+        string releaseUiSrc = File.ReadAllText(Path.Combine(scriptsRoot, "Eclipse", "UI", "TitleScreenRelease.cs"));
+        Check(releaseUiSrc.Contains("UpdateService.Ps5SelfUpdated", StringComparison.Ordinal) &&
+              releaseUiSrc.Contains("UpdateService.RestartPs5()", StringComparison.Ordinal),
+            "TitleScreenRelease shows PS5 self-update progress and 1-click Restart now action");
+    }
+
     public static async Task<int> Main()
     {
         string tempRoot = Path.Combine(Path.GetTempPath(), "EclipsePs5Tests-" + Guid.NewGuid().ToString("N"));
@@ -386,6 +498,7 @@ internal static class EclipsePs5Tests
             TestPs5UsbModZipDiscovery(tempRoot);
             await TestPs5QrEncodersAndLanPairingAsync();
             TestPs5NativeNavigationAndPersistentDiscordSession(tempRoot);
+            TestPs5LooseHomebrewSelfUpdaterAndPopup(tempRoot);
 
             var summary = new
             {
@@ -399,6 +512,7 @@ internal static class EclipsePs5Tests
                     "PS5UsbAndInternalModZipDiscovery",
                     "PS5QrCodeEncodersAndLiveLanPairingServer",
                     "PS5NativeNavigationAndPersistentDiscordSession",
+                    "PS5LooseHomebrewSelfUpdaterAndPopup",
                 },
                 utc = DateTime.UtcNow.ToString("o"),
             };
@@ -406,7 +520,7 @@ internal static class EclipsePs5Tests
             Directory.CreateDirectory(Path.GetDirectoryName(evidencePath)!);
             File.WriteAllText(evidencePath, JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }) + "\n");
 
-            Console.WriteLine($"PASS: {checks} PS5 production runtime assertions across 6 suites (storage fallback, durable preferences, DualSense feedback/bindings/dialogue, USB mod picker, QR encoders + live LAN pairing server, native PS5 nav + persistent Discord session).");
+            Console.WriteLine($"PASS: {checks} PS5 production runtime assertions across 7 suites (including PS5 1-click loose homebrew self-updater & startup update popup).");
             return 0;
         }
         finally

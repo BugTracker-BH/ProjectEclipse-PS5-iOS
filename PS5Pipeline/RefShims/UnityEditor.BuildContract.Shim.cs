@@ -67,9 +67,31 @@ namespace UnityEditor
         public static void SetScriptingBackend(BuildTargetGroup targetGroup, ScriptingImplementation backend) { }
     }
 
+    [Flags]
+    public enum ImportAssetOptions
+    {
+        Default = 0,
+        ForceUpdate = 1,
+        ForceSynchronousImport = 8,
+    }
+
     public static class AssetDatabase
     {
         public static void SaveAssets() { }
+        public static void ImportAsset(string path, ImportAssetOptions options = ImportAssetOptions.Default) { }
+    }
+
+    public class AssetImporter
+    {
+        public static AssetImporter GetAtPath(string path) => new PluginImporter();
+        public void SaveAndReimport() { }
+    }
+
+    public sealed class PluginImporter : AssetImporter
+    {
+        public void SetCompatibleWithAnyPlatform(bool enable) { }
+        public void SetCompatibleWithEditor(bool enable) { }
+        public void SetCompatibleWithPlatform(BuildTarget platform, bool enable) { }
     }
 
     public struct BuildPlayerOptions
