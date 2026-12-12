@@ -269,7 +269,7 @@ internal static class EclipsePs5Tests
         Check(server != null && server.Port > 0 && !string.IsNullOrEmpty(server.Secret),
             "EclipseLanPairingServer binds ephemeral TCP port and generates cryptographic secret");
 
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+        using var http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(5) };
         string baseLocal = "http://127.0.0.1:" + server.Port;
 
         var healthResp = await http.GetAsync(baseLocal + "/health");
@@ -486,6 +486,80 @@ internal static class EclipsePs5Tests
             "TitleScreenRelease shows PS5 self-update progress and 1-click Restart now action");
     }
 
+    private static void TestPs5CompetitiveInputAndLowLatencyDefaults(string tempRoot)
+    {
+        string tuneRoot = Path.Combine(tempRoot, "ps5_pro_tuning");
+        Directory.CreateDirectory(tuneRoot);
+        ResetPs5WritableCache(tuneRoot);
+        UnityEngine.PlayerPrefs.MissingMount = true;
+        ResetStaticMethod(typeof(Prefs), "Initialize");
+        ResetStaticMethod(typeof(FightBindingPreferences), "ResetCache");
+
+        // 1. Out-of-the-box PS5 sweet-spot defaults (zero manual setup required).
+        Check(FightControllerBindings.Get(FightControllerBindings.RollLeft) == 10 &&
+              FightControllerBindings.Get(FightControllerBindings.RollRight) == 11,
+            "PS5 pre-configures L2 (10) as Roll left and R2 (11) as Roll right by default");
+        Check(FightControllerBindings.StickDeadzonePercent == 15 &&
+              Math.Abs(FightControllerBindings.StickDeadzone - 0.15f) < 0.001f,
+            "PS5 pre-configures crisp 15% stick deadzone by default");
+        Check(FightControllerBindings.TriggerThresholdPercent == 15 &&
+              Math.Abs(FightControllerBindings.TriggerThreshold - 0.15f) < 0.001f,
+            "PS5 pre-configures 15% hair-trigger threshold for L2/R2 by default");
+        Check(FightControllerBindings.CardinalSnap,
+            "PS5 pre-configures ±33 deg horizontal throw snap ON by default");
+        Check(!FightControllerBindings.HasUnbound(),
+            "Default PS5 controller bindings have zero unbound required actions");
+
+        // 2. Roll triggers always keep zero adaptive trigger resistance so hair-trigger rolls have no drag.
+        Check(Ps5FeedbackPolicy.FeelForAction(FightControllerBindings.RollLeft) == Ps5TriggerFeel.Off &&
+              Ps5FeedbackPolicy.FeelForAction(FightControllerBindings.RollRight) == Ps5TriggerFeel.Off,
+            "DualSense adaptive trigger resistance stays Off for L2/R2 Roll shortcuts");
+
+        // 3. Custom tuning values clamp safely, persist across cold reloads, and reset back to PS5 sweet-spot defaults.
+        FightControllerBindings.SetStickDeadzonePercent(25);
+        FightControllerBindings.SetTriggerThresholdPercent(30);
+        FightControllerBindings.SetCardinalSnap(false);
+        ResetStaticMethod(typeof(Prefs), "Initialize");
+        ResetStaticMethod(typeof(FightBindingPreferences), "ResetCache");
+        Check(FightControllerBindings.StickDeadzonePercent == 25 &&
+              FightControllerBindings.TriggerThresholdPercent == 30 &&
+              !FightControllerBindings.CardinalSnap,
+            "Custom DualSense deadzone, trigger threshold, and throw snap persist across cold restarts");
+
+        FightControllerBindings.SetStickDeadzonePercent(1);
+        FightControllerBindings.SetTriggerThresholdPercent(999);
+        Check(FightControllerBindings.StickDeadzonePercent == FightControllerBindings.MinDeadzonePercent &&
+              FightControllerBindings.TriggerThresholdPercent == FightControllerBindings.MaxTriggerPercent,
+            "DualSense deadzone and trigger sliders clamp safely within valid ranges");
+
+        FightControllerBindings.ResetTuning();
+        ResetStaticMethod(typeof(Prefs), "Initialize");
+        ResetStaticMethod(typeof(FightBindingPreferences), "ResetCache");
+        Check(FightControllerBindings.StickDeadzonePercent == 15 &&
+              FightControllerBindings.TriggerThresholdPercent == 15 &&
+              FightControllerBindings.CardinalSnap,
+            "ResetTuning restores PS5 sweet-spot defaults cleanly");
+
+        // 4. Verify low-latency render queue, dynamic InputSystem polling, and stick/roll wiring in production scripts.
+        string scriptsRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ProjectEclipse", "Assets", "Scripts"));
+        string padInputSrc = File.ReadAllText(Path.Combine(scriptsRoot, "Eclipse", "Input", "FightGamepadInput.cs"));
+        Check(padInputSrc.Contains("FightControllerBindings.StickDeadzone", StringComparison.Ordinal) &&
+              padInputSrc.Contains("FightControllerBindings.RollLeft", StringComparison.Ordinal) &&
+              padInputSrc.Contains("FightControllerBindings.CardinalSnap", StringComparison.Ordinal) &&
+              padInputSrc.Contains("cardinalSnap ? 33f : 27.5f", StringComparison.Ordinal),
+            "FightGamepadInput wires configurable deadzone, controller Roll shortcuts, and ±33 deg throw snap");
+
+        string dispSrc = File.ReadAllText(Path.Combine(scriptsRoot, "Eclipse", "Runtime", "Presentation", "SF2DisplayFrameRate.cs"));
+        Check(dispSrc.Contains("DefaultLowLatencyQueue = true;", StringComparison.Ordinal) &&
+              dispSrc.Contains("QualitySettings.maxQueuedFrames = _lowLatencyQueue ? 1 : 2;", StringComparison.Ordinal),
+            "SF2DisplayFrameRate defaults PS5 LowLatencyQueue ON and applies QualitySettings.maxQueuedFrames = 1");
+
+        string eclipseInputSrc = File.ReadAllText(Path.Combine(scriptsRoot, "Eclipse", "Runtime", "EclipseInput.cs"));
+        Check(eclipseInputSrc.Contains("ProcessEventsInDynamicUpdate", StringComparison.Ordinal) &&
+              eclipseInputSrc.Contains("InputSystem.pollingFrequency = 250f;", StringComparison.Ordinal),
+            "EclipseInput configures dynamic InputSystem update and 250 Hz polling on PS5");
+    }
+
     public static async Task<int> Main()
     {
         string tempRoot = Path.Combine(Path.GetTempPath(), "EclipsePs5Tests-" + Guid.NewGuid().ToString("N"));
@@ -499,6 +573,7 @@ internal static class EclipsePs5Tests
             await TestPs5QrEncodersAndLanPairingAsync();
             TestPs5NativeNavigationAndPersistentDiscordSession(tempRoot);
             TestPs5LooseHomebrewSelfUpdaterAndPopup(tempRoot);
+            TestPs5CompetitiveInputAndLowLatencyDefaults(tempRoot);
 
             var summary = new
             {
@@ -513,6 +588,7 @@ internal static class EclipsePs5Tests
                     "PS5QrCodeEncodersAndLiveLanPairingServer",
                     "PS5NativeNavigationAndPersistentDiscordSession",
                     "PS5LooseHomebrewSelfUpdaterAndPopup",
+                    "PS5CompetitiveInputAndLowLatencyDefaults",
                 },
                 utc = DateTime.UtcNow.ToString("o"),
             };
@@ -520,7 +596,7 @@ internal static class EclipsePs5Tests
             Directory.CreateDirectory(Path.GetDirectoryName(evidencePath)!);
             File.WriteAllText(evidencePath, JsonSerializer.Serialize(summary, new JsonSerializerOptions { WriteIndented = true }) + "\n");
 
-            Console.WriteLine($"PASS: {checks} PS5 production runtime assertions across 7 suites (including PS5 1-click loose homebrew self-updater & startup update popup).");
+            Console.WriteLine($"PASS: {checks} PS5 production runtime assertions across 8 suites (including PS5 low-latency queue, 15% deadzone/hair-trigger, L2/R2 rolls, and ±33 deg throw snap).");
             return 0;
         }
         finally
